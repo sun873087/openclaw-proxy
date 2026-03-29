@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+.test-tmp/
+.proxy.pid
+.DS_Store
+
+# Runtime generated files
+data/*.pem
+data/*.srl
+data/auth-config.json

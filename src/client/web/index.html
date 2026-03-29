@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Chat</title>
+<style>
+  :root {
+    --bg: #212121;
+    --bg-chat: #2f2f2f;
+    --bg-user: #303030;
+    --bg-input: #404040;
+    --text: #ececec;
+    --text-dim: #9a9a9a;
+    --accent: #a78bfa;
+    --border: #444;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  .header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg);
+  }
+  .header h1 { font-size: 16px; font-weight: 600; }
+  .header .model {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--bg-input);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .header .status {
+    margin-left: auto;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .header .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+  }
+  .header .dot.off { background: #f87171; }
+
+  /* Chat area */
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .msg {
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    gap: 12px;
+    line-height: 1.6;
+  }
+  .msg .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .msg.user .avatar { background: #6366f1; }
+  .msg.assistant .avatar { background: #a78bfa; }
+  .msg .body {
+    flex: 1;
+    min-width: 0;
+  }
+  .msg .role {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .msg .content {
+    font-size: 15px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg .content code {
+    background: var(--bg-input);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+  .msg .content pre {
+    background: #1a1a2e;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .msg .content pre code {
+    background: none;
+    padding: 0;
+    font-size: 13px;
+  }
+  .msg .meta {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+  .typing {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.3; } }
+
+  /* Welcome */
+  .welcome {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--text-dim);
+  }
+  .welcome h2 { font-size: 24px; color: var(--text); }
+
+  /* Input area */
+  .input-area {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .input-wrap {
+    max-width: 800px;
+    margin: 0 auto;
+    display: flex;
+    gap: 10px;
+  }
+  .input-wrap textarea {
+    flex: 1;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    padding: 12px 16px;
+    font-size: 15px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+    min-height: 48px;
+    max-height: 200px;
+  }
+  .input-wrap textarea:focus { border-color: var(--accent); }
+  .input-wrap button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 0 20px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .input-wrap button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .input-wrap button:hover:not(:disabled) { opacity: 0.85; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Claude Chat</h1>
+  <span class="model" id="model">{{MODEL}}</span>
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <span id="statusText">via inject proxy</span>
+  </div>
+</div>
+
+<div class="chat" id="chat">
+  <div class="welcome" id="welcome">
+    <h2>Claude Chat</h2>
+    <p>透過 Token Injection Proxy 呼叫 Claude API</p>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-wrap">
+    <textarea id="input" rows="1" placeholder="輸入訊息..." autofocus></textarea>
+    <button id="send">送出</button>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const welcome = document.getElementById('welcome');
+const dot = document.getElementById('dot');
+const statusText = document.getElementById('statusText');
+
+let messages = [];
+let sending = false;
+
+// Auto-resize textarea
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 200) + 'px';
+});
+
+// Enter to send, Shift+Enter for newline
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+sendBtn.addEventListener('click', send);
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderContent(text) {
+  // Simple code block rendering
+  let html = escapeHtml(text);
+  // Code blocks
+  html = html.replace(/```(\w*?)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return html;
+}
+
+function addMessage(role, content, meta) {
+  if (welcome) welcome.style.display = 'none';
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const avatar = role === 'user' ? 'U' : 'C';
+  const label = role === 'user' ? 'You' : 'Claude';
+  div.innerHTML =
+    '<div class="avatar">' + avatar + '</div>' +
+    '<div class="body">' +
+      '<div class="role">' + label + '</div>' +
+      '<div class="content">' + renderContent(content) + '</div>' +
+      (meta ? '<div class="meta">' + meta + '</div>' : '') +
+    '</div>';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function updateMessage(div, content, meta) {
+  div.querySelector('.content').innerHTML = renderContent(content);
+  if (meta) {
+    let metaEl = div.querySelector('.meta');
+    if (!metaEl) {
+      metaEl = document.createElement('div');
+      metaEl.className = 'meta';
+      div.querySelector('.body').appendChild(metaEl);
+    }
+    metaEl.textContent = meta;
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || sending) return;
+
+  sending = true;
+  sendBtn.disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  messages.push({ role: 'user', content: text });
+  addMessage('user', text);
+
+  // Add typing indicator
+  const assistantDiv = addMessage('assistant', '<span class="typing"></span>');
+  let fullText = '';
+
+  try {
+    dot.className = 'dot';
+    statusText.textContent = 'streaming...';
+
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || res.statusText);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let usage = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      const lines = chunk.split('\n');
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6);
+        if (data === '[DONE]') continue;
+        try {
+          const evt = JSON.parse(data);
+          if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta') {
+            fullText += evt.delta.text;
+            updateMessage(assistantDiv, fullText);
+          }
+          if (evt.type === 'message_delta' && evt.usage) {
+            usage = evt.usage;
+          }
+          if (evt.type === 'message_start' && evt.message?.usage) {
+            usage = { ...evt.message.usage, ...usage };
+          }
+        } catch {}
+      }
+    }
+
+    messages.push({ role: 'assistant', content: fullText });
+    const meta = usage ? (usage.input_tokens || '?') + ' in / ' + (usage.output_tokens || '?') + ' out' : '';
+    updateMessage(assistantDiv, fullText, meta);
+    statusText.textContent = 'via inject proxy';
+  } catch (err) {
+    updateMessage(assistantDiv, 'Error: ' + err.message);
+    dot.className = 'dot off';
+    statusText.textContent = 'error';
+    messages.pop(); // remove failed user message from history
+  }
+
+  sending = false;
+  sendBtn.disabled = false;
+  input.focus();
+}
+</script>
+</body>
+</html>

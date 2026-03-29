@@ -1,0 +1,8 @@
+{
+  "name": "openclaw-client-web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "undici": "^7.24.5"
+  }
+}
